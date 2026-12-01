@@ -20,10 +20,6 @@ const app = express();
 const PORT = process.env.PORT || 9090;
 const MONGO_URI = process.env.MONGO_URI || "";
 
-const sslOptions = {
-  key: fs.readFileSync( path.join(process.cwd(), "certs", "server.key")),
-  cert: fs.readFileSync( path.join(process.cwd(), "certs", "server.cert")),
-}
 
 app.use(cors());
 app.use(express.json());
@@ -33,7 +29,6 @@ app.use(express.urlencoded({ extended: true }));
 // In this code, it is used to log all incoming requests to the server in the "dev" format,
 // which provides concise output colored by response status for development use.
 app.use(morgan("dev"));
-
 app.use(helmet())
 
 app.get("/", (req, res) => {
@@ -45,9 +40,7 @@ app.get("/", (req, res) => {
 
 app.use(employeeRouter);
 app.use(authRouter)
-
 app.use(notFound);
-
 app.use(errorHandler);
 
 // TODO - connect to MongoDB using Mongoose and start the server
@@ -62,17 +55,30 @@ const startServer = async () => {
 
     console.log("Connected to MongoDB successfully");
 
-    // app.listen(PORT, () => {
-    //   console.log(`Server is running on http://localhost:${PORT}`);
-    //   console.log("Press Ctrl+C to stop");
-    // });
+    if (process.env.NODE_ENV === "production") {
+      //deployed app (production mode)
+      //https is managed by the hosting provider (e.g. Render, Railway, Heroku, etc.)
 
-    https
-    .createServer(sslOptions, app)
-    .listen(PORT, () => {
-      console.log(`Server is running on http://localhost:${PORT}`);
-      console.log("Press Ctrl+C to stop");
-    });
+      app.listen(PORT, "0.0.0.0", () => {
+        console.log(`Server is running on http://localhost:${PORT}`);
+        console.log("Press Ctrl+C to stop");
+      });
+
+    }else{
+      //local app (development mode; e.g. localhost:9090)
+
+      const sslOptions = {
+        key: fs.readFileSync( path.join(process.cwd(), "certs", "server.key")),
+        cert: fs.readFileSync( path.join(process.cwd(), "certs", "server.cert")),
+      }
+
+      https
+        .createServer(sslOptions, app)
+        .listen(PORT, () => {
+          console.log(`Server is running on http://localhost:${PORT}`);
+          console.log("Press Ctrl+C to stop");
+        });
+    }
 
   }catch(error){
     console.error("Error connecting to MongoDB:", error);
